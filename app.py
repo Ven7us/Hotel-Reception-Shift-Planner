@@ -1,74 +1,103 @@
-from flask import Flask, render_template, request, redirect, url_for, flash
-import json
-from pathlib import Path
+"""Group 8 - Hotel Reception Shift Planner. Local classroom application."""
+import os
+import sqlite3
 from datetime import date
+from pathlib import Path
+from flask import Flask, render_template, request, redirect, url_for, flash
 
 app = Flask(__name__)
-app.secret_key = "student-project-key"
-DATA_FILE = Path(__file__).parent / "data" / "shifts.json"
-DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-SHIFT_TIMES = {
-    "Morning": "07:00-15:00",
-    "Evening": "15:00-23:00",
-    "Night": "23:00-07:00",
-}
+app.secret_key = os.environ.get('SECRET_KEY', 'group8-local-classroom')
+app.config['DATABASE'] = str(Path(__file__).with_name('shifts.db'))
+SHIFTS = {'Morning': '07:00-15:00', 'Evening': '15:00-23:00', 'Night': '23:00-07:00'}
 
 
-def load_shifts():
-    if not DATA_FILE.exists():
-        return []
+def connection():
+    db = sqlite3.connect(app.config['DATABASE'])
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def initialize():
+    with connection() as db:
+        db.execute('''CREATE TABLE IF NOT EXISTS assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            employee TEXT NOT NULL,
+            work_date TEXT NOT NULL,
+            shift_type TEXT NOT NULL,
+            UNIQUE(employee, work_date, shift_type))''')
+
+
+def valid_form(form):
+    employee = form.get('employee', '').strip()
+    work_date = form.get('work_date', '').strip()
+    shift_type = form.get('shift_type', '')
+    if not employee or len(employee) > 50:
+        return None, 'Enter an employee name (up to 50 characters).'
     try:
-        return json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return []
+        date.fromisoformat(work_date)
+    except ValueError:
+        return None, 'Choose a valid date.'
+    if shift_type not in SHIFTS:
+        return None, 'Choose a valid shift.'
+    return (employee, work_date, shift_type), None
 
 
-def save_shifts(shifts):
-    DATA_FILE.parent.mkdir(exist_ok=True)
-    DATA_FILE.write_text(json.dumps(shifts, indent=2), encoding="utf-8")
+@app.get('/')
+def home():
+    initialize()
+    with connection() as db:
+        assignments = db.execute('SELECT * FROM assignments ORDER BY work_date, CASE shift_type WHEN "Morning" THEN 1 WHEN "Evening" THEN 2 ELSE 3 END, employee').fetchall()
+    return render_template('index.html', assignments=assignments, shifts=SHIFTS, today=date.today().isoformat())
 
 
-@app.route("/", methods=["GET", "POST"])
-def index():
-    shifts = load_shifts()
-    if request.method == "POST":
-        employee = request.form.get("employee", "").strip()
-        day = request.form.get("day", "")
-        shift_type = request.form.get("shift_type", "")
+@app.post('/add')
+def add():
+    values, error = valid_form(request.form)
+    if error:
+        flash(error, 'error')
+    else:
+        try:
+            initialize()
+            with connection() as db:
+                db.execute('INSERT INTO assignments (employee, work_date, shift_type) VALUES (?, ?, ?)', values)
+            flash('Shift added.', 'success')
+        except sqlite3.IntegrityError:
+            flash('This employee already has that shift on this date.', 'error')
+    return redirect(url_for('home'))
 
-        if not employee:
-            flash("Please enter an employee name.", "error")
-        elif day not in DAYS or shift_type not in SHIFT_TIMES:
-            flash("Please select a valid day and shift.", "error")
-        elif any(s["employee"].lower() == employee.lower() and s["day"] == day and s["shift_type"] == shift_type for s in shifts):
-            flash("This employee already has the selected shift.", "error")
+
+@app.route('/edit/<int:assignment_id>', methods=['GET', 'POST'])
+def edit(assignment_id):
+    initialize()
+    with connection() as db:
+        item = db.execute('SELECT * FROM assignments WHERE id=?', (assignment_id,)).fetchone()
+    if item is None:
+        flash('Assignment not found.', 'error')
+        return redirect(url_for('home'))
+    if request.method == 'POST':
+        values, error = valid_form(request.form)
+        if error:
+            flash(error, 'error')
         else:
-            shifts.append({
-                "id": max([s.get("id", 0) for s in shifts], default=0) + 1,
-                "employee": employee,
-                "day": day,
-                "shift_type": shift_type,
-                "time": SHIFT_TIMES[shift_type],
-                "created": date.today().isoformat(),
-            })
-            save_shifts(shifts)
-            flash("Shift added successfully.", "success")
-            return redirect(url_for("index"))
-
-    day_order = {day: i for i, day in enumerate(DAYS)}
-    shifts = sorted(shifts, key=lambda s: (day_order.get(s["day"], 99), s["time"], s["employee"]))
-    return render_template("index.html", shifts=shifts, days=DAYS, shift_times=SHIFT_TIMES)
+            try:
+                with connection() as db:
+                    db.execute('UPDATE assignments SET employee=?, work_date=?, shift_type=? WHERE id=?', (*values, assignment_id))
+                flash('Shift updated.', 'success')
+                return redirect(url_for('home'))
+            except sqlite3.IntegrityError:
+                flash('This employee already has that shift on this date.', 'error')
+    return render_template('edit.html', item=item, shifts=SHIFTS)
 
 
-@app.post("/delete/<int:shift_id>")
-def delete_shift(shift_id):
-    shifts = load_shifts()
-    updated = [shift for shift in shifts if shift.get("id") != shift_id]
-    if len(updated) != len(shifts):
-        save_shifts(updated)
-        flash("Shift removed.", "success")
-    return redirect(url_for("index"))
+@app.post('/delete/<int:assignment_id>')
+def delete(assignment_id):
+    initialize()
+    with connection() as db:
+        db.execute('DELETE FROM assignments WHERE id=?', (assignment_id,))
+    flash('Shift removed.', 'success')
+    return redirect(url_for('home'))
 
 
-if __name__ == "__main__":
-    app.run(debug=True)
+if __name__ == '__main__':
+    initialize()
+    app.run(debug=False)

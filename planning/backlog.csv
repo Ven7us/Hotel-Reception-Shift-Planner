@@ -1,0 +1,10 @@
+ID,User story,Priority,Sprint,Proposed owner,Board status
+US1,"As a manager, I want to add an employee shift so I can build the schedule.",High,1,Member 2,To Do
+US2,"As a manager, I want to choose a date and shift type so each assignment is clear.",High,1,Member 1,To Do
+US3,"As a manager, I want to see the schedule in date order so I can review coverage.",High,1,Member 3,To Do
+US4,"As a manager, I want to edit a shift if the plan changes.",High,1,Member 2,To Do
+US5,"As a manager, I want to remove an incorrect shift.",High,1,Member 3,To Do
+US6,"As a manager, I want invalid and duplicate assignments rejected.",High,1,Member 4,To Do
+US7,"As a manager, I want the assignments saved after restart.",High,1,Member 2,To Do
+US8,"As a manager, I want availability and overlap checks.",Low,Future,Unassigned,Backlog
+US9,"As a manager, I want an export of the weekly rota.",Low,Future,Unassigned,Backlog

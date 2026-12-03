@@ -1,7 +1,0 @@
-Test ID,Feature,Test Data,Expected Result,Status
-T01,Open application,None,Home page loads with form and schedule,Pass
-T02,Add valid shift,"Maria / Monday / Morning",Shift appears in weekly schedule,Pass
-T03,Required employee name,"blank / Monday / Morning",Warning is displayed and no shift is saved,Pass
-T04,Duplicate assignment,"same employee/day/shift twice",Duplicate warning is displayed,Pass
-T05,Remove shift,Existing shift,Selected shift is removed,Pass
-T06,Character counter,Type 10 characters,Counter displays 10/40,Pass

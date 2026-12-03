@@ -1,8 +1,0 @@
-ID,User Story,Priority,Sprint,Status,Owner
-US1,"As a reception manager, I want to add an employee shift so that I can create the rota.",High,1,Done,Member 2
-US2,"As a reception manager, I want to select a day and shift type so that assignments are clear.",High,1,Done,Member 1
-US3,"As a reception manager, I want to view the weekly schedule in one place.",High,1,Done,Member 3
-US4,"As a reception manager, I want invalid entries to be rejected.",High,1,Done,Member 4
-US5,"As a reception manager, I want to remove an incorrect shift.",Medium,1,Done,Member 3
-US6,"As a manager, I want warnings for overlapping employee shifts.",Medium,Future,Backlog,Unassigned
-US7,"As a manager, I want to record employee availability.",Low,Future,Backlog,Unassigned

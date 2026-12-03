@@ -1,39 +1,46 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
-import app as app_module
+from app import app
 
 class ShiftPlannerTests(unittest.TestCase):
     def setUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        app_module.DATA_FILE = Path(self.temp_dir.name) / "shifts.json"
-        app_module.app.config.update(TESTING=True, SECRET_KEY="test")
-        self.client = app_module.app.test_client()
+        self.tmp = tempfile.TemporaryDirectory()
+        app.config.update(TESTING=True, DATABASE=str(Path(self.tmp.name)/'test.db'))
+        self.client = app.test_client()
 
     def tearDown(self):
-        self.temp_dir.cleanup()
+        self.tmp.cleanup()
 
-    def test_home_page_loads(self):
-        response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Hotel Reception Shift Planner", response.data)
+    def add(self, name='Maria Silva', day='2026-12-07', shift='Morning'):
+        return self.client.post('/add', data={'employee':name,'work_date':day,'shift_type':shift}, follow_redirects=True)
 
-    def test_add_valid_shift(self):
-        response = self.client.post("/", data={"employee":"Maria Silva", "day":"Monday", "shift_type":"Morning"}, follow_redirects=True)
-        self.assertIn(b"Shift added successfully", response.data)
-        records = json.loads(app_module.DATA_FILE.read_text())
-        self.assertEqual(len(records), 1)
+    def test_home(self):
+        self.assertEqual(self.client.get('/').status_code, 200)
 
-    def test_empty_employee_is_rejected(self):
-        response = self.client.post("/", data={"employee":"", "day":"Monday", "shift_type":"Morning"}, follow_redirects=True)
-        self.assertIn(b"Please enter an employee name", response.data)
+    def test_add_and_persistence(self):
+        self.assertIn(b'Shift added', self.add().data)
+        self.assertIn(b'Maria Silva', self.client.get('/').data)
 
-    def test_duplicate_is_rejected(self):
-        data = {"employee":"Maria Silva", "day":"Monday", "shift_type":"Morning"}
-        self.client.post("/", data=data)
-        response = self.client.post("/", data=data, follow_redirects=True)
-        self.assertIn(b"already has the selected shift", response.data)
+    def test_empty_name(self):
+        self.assertIn(b'Enter an employee name', self.add(name=' ').data)
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_duplicate(self):
+        self.add()
+        self.assertIn(b'already has that shift', self.add().data)
+
+    def test_edit(self):
+        self.add()
+        r = self.client.post('/edit/1', data={'employee':'Daniel Costa','work_date':'2026-12-08','shift_type':'Night'}, follow_redirects=True)
+        self.assertIn(b'Daniel Costa', r.data)
+        self.assertNotIn(b'<td>Maria Silva</td>', r.data)
+
+    def test_delete(self):
+        self.add()
+        r = self.client.post('/delete/1', follow_redirects=True)
+        self.assertNotIn(b'<td>Maria Silva</td>', r.data)
+
+    def test_invalid_date(self):
+        self.assertIn(b'Choose a valid date', self.add(day='wrong').data)
+
+if __name__ == '__main__': unittest.main()

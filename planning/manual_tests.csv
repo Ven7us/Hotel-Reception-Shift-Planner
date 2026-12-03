@@ -1,0 +1,8 @@
+Test,Action,Expected result,Actual result,Checked by
+T01,Open the homepage,Page loads with add form and schedule,To be checked,
+T02,Add Maria on Monday Morning,Assignment appears in table,To be checked,
+T03,Reload the browser,Assignment remains saved,To be checked,
+T04,Edit Maria to Tuesday Evening,Updated assignment appears,To be checked,
+T05,Submit duplicate assignment,Error message appears,To be checked,
+T06,Submit blank name,Name is rejected,To be checked,
+T07,Remove assignment,Assignment disappears,To be checked,

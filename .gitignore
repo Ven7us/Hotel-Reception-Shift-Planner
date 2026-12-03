@@ -1,3 +1,5 @@
+.venv/
 __pycache__/
 *.pyc
-.venv/
+shifts.db
+.DS_Store
